@@ -17,20 +17,19 @@ from mapreduce import parse_line
 
 SORT_BY = "key"
 
-# "Optimization": remember what we have already sent so we do not send
-# the same page twice. Fewer pairs means a smaller shuffle!
-already_sent = set()
+# The mapper looks at ONE line only and keeps no state between lines: it
+# yields every .html request, even a page it has "seen" before. A global
+# set would live in each worker process separately and survive between runs,
+# so the answer would depend on how the work was split. Counting each page
+# once is the reducer's job: it receives ALL pages for one hour.
 
 
 def mapper(line):
     request = parse_line(line)
     if request is None or not request["path"].lower().endswith(".html"):
         return
-    page = request["path"]
-    if page not in already_sent:
-        already_sent.add(page)
-        yield request["hour"], page
+    yield request["hour"], request["path"]
 
 
 def reducer(key, values):
-    return len(values)
+    return len(set(values))
